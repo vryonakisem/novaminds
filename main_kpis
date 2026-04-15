@@ -1,0 +1,77 @@
+-- ============================================================
+-- SLIDE 5: DATASET OVERVIEW — 3 stat cards
+-- just a quick sense of how big the data is
+-- ============================================================
+
+-- Card 1: Total users
+SELECT COUNT(*) AS total_users FROM users;
+-- total users in the table, nothing fancy here
+-- Result: 141,822
+
+-- Card 2: Total transactions
+SELECT COUNT(*) AS total_transactions FROM transactions;
+-- how many transactions we’re dealing with overall
+-- Result: 519,329
+
+-- Card 3: Total revenue (successful only)
+SELECT ROUND(SUM(amount), 0) AS total_revenue
+FROM transactions
+WHERE status = 'success';
+-- only counting successful payments, rounding just for cleaner display
+-- Result: $5,918,632 → show as "$5.9M"
+
+-- ============================================================
+-- SLIDE 7: EXECUTIVE SUMMARY — 4 KPI cards + 4 bullet points
+-- high level stuff, what matters most
+-- ============================================================
+
+-- ------- KPI CARD 1: "$5.9M" total 2025 revenue -------
+SELECT ROUND(SUM(amount), 0) AS total_revenue
+FROM transactions
+WHERE status = 'success';
+-- same logic as before, just reused for the headline number
+-- Result: $5,918,632
+
+-- ------- KPI CARD 2: "12.1%" December churn rate -------
+WITH dec_active AS (
+SELECT COUNT(DISTINCT user_id) AS active_users
+FROM transactions
+WHERE transaction_type = 'subscription_payment'
+AND status = 'success'
+AND strftime('%Y-%m', transaction_date) = '2025-12'
+),
+dec_churned AS (
+SELECT COUNT(*) AS churned
+FROM subscriptions
+WHERE status IN ('churned','churned_involuntary')
+AND strftime('%Y-%m', end_date) = '2025-12'
+)
+SELECT
+da.active_users,
+dc.churned,
+ROUND(dc.churned * 100.0 / da.active_users, 1) AS dec_churn_rate_pct
+FROM dec_active da, dec_churned dc;
+-- basically: out of people active in Dec, how many ended their sub in Dec
+-- quick proxy for churn, not perfect but good enough for this level
+-- Result: 12.1%
+
+-- Also need Jan churn for comparison ("up from 1.7% in Jan"):
+WITH jan_active AS (
+SELECT COUNT(DISTINCT user_id) AS active_users
+FROM transactions
+WHERE transaction_type = 'subscription_payment'
+AND status = 'success'
+AND strftime('%Y-%m', transaction_date) = '2025-01'
+),
+jan_churned AS (
+SELECT COUNT(*) AS churned
+FROM subscriptions
+WHERE status IN ('churned','churned_involuntary')
+AND strftime('%Y-%m', end_date) = '2025-01'
+)
+SELECT
+ROUND(jc.churned * 100.0 / ja.active_users, 1) AS jan_churn_rate_pct
+FROM jan_active ja, jan_churned jc;
+-- just using Jan as a baseline so we can show how much things moved
+-- pretty big jump which is the main story here
+-- Result: 1.7%
